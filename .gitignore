@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+dist-test/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# STRICT SECRET ISOLATION: Never commit ANY .env file or secret variant
+.env
+.env.*
+*.env
+*.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials.json
+
+# Local runtime & OS files
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.cache/
+.turbo/
+minio-data/
+postgres-data/
+redis-data/
