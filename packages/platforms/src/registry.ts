@@ -2,11 +2,20 @@ import type { PlatformId, ValidationIssue } from "@smms/shared";
 import { BlueskyAdapter } from "./providers/bluesky.js";
 import { DevToAdapter } from "./providers/devto.js";
 import { DiscordAdapter } from "./providers/discord.js";
+import { FacebookAdapter } from "./providers/facebook.js";
 import { HashnodeAdapter } from "./providers/hashnode.js";
+import { InstagramAdapter } from "./providers/instagram.js";
+import { LinkedInAdapter } from "./providers/linkedin.js";
 import { MastodonAdapter } from "./providers/mastodon.js";
+import { PinterestAdapter } from "./providers/pinterest.js";
+import { RedditAdapter } from "./providers/reddit.js";
 import { TelegramAdapter } from "./providers/telegram.js";
+import { ThreadsAdapter } from "./providers/threads.js";
+import { TikTokAdapter } from "./providers/tiktok.js";
 import { TumblrAdapter } from "./providers/tumblr.js";
+import { WhatsAppStatusAdapter } from "./providers/whatsapp_status.js";
 import { WordPressAdapter } from "./providers/wordpress.js";
+import { XAdapter } from "./providers/x.js";
 import { YouTubeAdapter } from "./providers/youtube.js";
 import {
   PlatformError,
@@ -90,6 +99,7 @@ export class PlatformRegistry {
 
 export function createDefaultRegistry(): PlatformRegistry {
   return new PlatformRegistry()
+    // Tier 1: Free & open (no heavy app review)
     .register(new BlueskyAdapter())
     .register(new MastodonAdapter())
     .register(new TelegramAdapter())
@@ -98,5 +108,16 @@ export function createDefaultRegistry(): PlatformRegistry {
     .register(new DevToAdapter())
     .register(new HashnodeAdapter())
     .register(new WordPressAdapter())
-    .register(new TumblrAdapter());
+    .register(new TumblrAdapter())
+    // Tier 2: Free official APIs (app review for public SaaS)
+    .register(new InstagramAdapter())
+    .register(new FacebookAdapter())
+    .register(new ThreadsAdapter())
+    .register(new LinkedInAdapter())
+    .register(new PinterestAdapter())
+    .register(new TikTokAdapter())
+    // Tier 3: BYOK / legacy OAuth / hybrid mobile handoff
+    .register(new XAdapter())
+    .register(new RedditAdapter())
+    .register(new WhatsAppStatusAdapter());
 }

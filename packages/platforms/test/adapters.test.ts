@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { TIER1_PLATFORMS } from "@smms/shared";
+import { ALL_PLATFORMS } from "@smms/shared";
 import {
   PlatformError,
   assertSafeHttpsUrl,
@@ -16,10 +16,10 @@ function jsonResponse(body: unknown, status = 200, headers: Record<string, strin
   });
 }
 
-test("default registry registers all 9 Tier 1 free platforms", () => {
+test("default registry registers all 18 platforms across Tier 1, Tier 2, and Tier 3", () => {
   const registry = createDefaultRegistry();
   const ids = registry.list().map((a) => a.id).sort();
-  assert.deepEqual(ids, [...TIER1_PLATFORMS].sort());
+  assert.deepEqual(ids, [...ALL_PLATFORMS].sort());
 });
 
 test("assertSafeHttpsUrl blocks non-https, embedded creds, and private/local IPs", () => {
@@ -316,4 +316,149 @@ test("registry preserves externalPostId when first comment fails to prevent doub
   assert.equal(result.externalPostId, "parent-42");
   assert.equal(result.firstCommentPosted, false);
   assert.equal(typeof result.firstCommentError, "string");
+});
+
+test("Instagram, Facebook, Threads, LinkedIn, Pinterest, TikTok, X, Reddit, and WhatsApp Status work", async () => {
+  const registry = createDefaultRegistry();
+
+  let igCall = 0;
+  const ig = await registry.publish(
+    "instagram",
+    {
+      idempotencyKey: "ig-1",
+      format: "REEL",
+      caption: "Reel caption",
+      firstCommentText: "Link in reply",
+      media: [{ url: "https://cdn.example.com/reel.mp4", mimeType: "video/mp4" }],
+    },
+    { igUserId: "17841", accessToken: "ig-tok" },
+    {
+      fetchImpl: async () => {
+        igCall += 1;
+        if (igCall === 1) return jsonResponse({ id: "container-1" });
+        if (igCall === 2) return jsonResponse({ id: "ig-media-1" });
+        if (igCall === 3) return jsonResponse({ permalink: "https://instagram.com/reel/abc" });
+        return jsonResponse({ id: "ig-comment-1" });
+      },
+    },
+  );
+  assert.equal(ig.externalPostId, "ig-media-1");
+  assert.equal(ig.firstCommentPosted, true);
+  assert.equal(ig.externalUrl, "https://instagram.com/reel/abc");
+
+  const fb = await registry.publish(
+    "facebook",
+    {
+      idempotencyKey: "fb-1",
+      format: "POST",
+      caption: "Page post",
+      firstCommentText: "First comment",
+    },
+    { pageId: "9988", pageAccessToken: "fb-tok" },
+    {
+      fetchImpl: async () => jsonResponse({ id: "9988_1234" }),
+    },
+  );
+  assert.equal(fb.externalPostId, "9988_1234");
+  assert.equal(fb.firstCommentPosted, true);
+
+  const threads = await registry.publish(
+    "threads",
+    {
+      idempotencyKey: "th-1",
+      format: "POST",
+      caption: "Threads launch",
+      firstCommentText: "Reply details",
+    },
+    { threadsUserId: "th-user", accessToken: "th-tok" },
+    {
+      fetchImpl: async () => jsonResponse({ id: "th-id-1" }),
+    },
+  );
+  assert.equal(threads.externalPostId, "th-id-1");
+  assert.equal(threads.firstCommentPosted, true);
+
+  let liCall = 0;
+  const li = await registry.publish(
+    "linkedin",
+    {
+      idempotencyKey: "li-1",
+      format: "POST",
+      caption: "B2B insight",
+      firstCommentText: "Read full breakdown",
+    },
+    { accessToken: "li-tok", authorUrn: "urn:li:person:123" },
+    {
+      fetchImpl: async () => {
+        liCall += 1;
+        if (liCall === 1) {
+          return new Response("", { status: 201, headers: { "x-restli-id": "urn:li:share:555" } });
+        }
+        return jsonResponse({ id: "li-comment-1" });
+      },
+    },
+  );
+  assert.equal(li.externalPostId, "urn:li:share:555");
+  assert.equal(li.firstCommentPosted, true);
+
+  const pin = await registry.publish(
+    "pinterest",
+    {
+      idempotencyKey: "pin-1",
+      format: "POST",
+      title: "Design guide",
+      caption: "Checklist",
+      media: [{ url: "https://cdn.example.com/pin.png", mimeType: "image/png" }],
+    },
+    { accessToken: "pin-tok", boardId: "board-1" },
+    { fetchImpl: async () => jsonResponse({ id: "pin-77" }) },
+  );
+  assert.equal(pin.externalUrl, "https://www.pinterest.com/pin/pin-77/");
+
+  const tiktok = await registry.publish(
+    "tiktok",
+    {
+      idempotencyKey: "tt-1",
+      format: "REEL",
+      caption: "Quick clip",
+      media: [{ url: "https://cdn.example.com/tt.mp4", mimeType: "video/mp4" }],
+    },
+    { accessToken: "tt-tok", mode: "inbox_draft" },
+    { fetchImpl: async () => jsonResponse({ data: { publish_id: "tt-pub-1" }, error: { code: "ok" } }) },
+  );
+  assert.equal(tiktok.externalPostId, "tt-pub-1");
+
+  const x = await registry.publish(
+    "x",
+    {
+      idempotencyKey: "x-1",
+      format: "POST",
+      caption: "Zero-link main tweet to save API fees",
+      firstCommentText: "Link: https://example.com",
+    },
+    { accessToken: "x-tok" },
+    { fetchImpl: async () => jsonResponse({ data: { id: "18999" } }) },
+  );
+  assert.equal(x.externalUrl, "https://x.com/i/web/status/18999");
+  assert.equal(x.firstCommentPosted, true);
+
+  const reddit = await registry.publish(
+    "reddit",
+    {
+      idempotencyKey: "rd-1",
+      format: "POST",
+      title: "Open scheduler architecture",
+      caption: "Sharing our design.",
+    },
+    { accessToken: "rd-tok", subreddit: "r/webdev", userAgent: "smms/0.1" },
+    { fetchImpl: async () => jsonResponse({ json: { errors: [], data: { name: "t3_xyz", url: "https://reddit.com/r/webdev/xyz" } } }) },
+  );
+  assert.equal(reddit.externalPostId, "t3_xyz");
+
+  const wa = await registry.publish(
+    "whatsapp_status",
+    { idempotencyKey: "wa-123456789012", format: "STORY", caption: "Weekend update" },
+    {},
+  );
+  assert.equal(wa.rawMeta?.handoffStatus, "handoff_pending");
 });
